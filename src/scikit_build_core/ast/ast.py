@@ -84,8 +84,9 @@ def parse(
                 value += token.value
 
             if name in {"if", "foreach", "while", "macro", "function", "block"}:
-                contents = list(parse(tokens, f"end{name}"))
-                if not contents:
+                end_name = f"end{name}"
+                contents = list(parse(tokens, end_name))
+                if not contents or contents[-1].name != end_name:
                     msg = f"Unterminated {name!r} block starting at {start}"
                     raise ParseError(msg)
                 yield Block(name, value, start, contents[-1].stop, contents)
