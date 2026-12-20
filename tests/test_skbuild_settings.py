@@ -958,6 +958,64 @@ def test_auto_minimum_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     assert reader.settings.minimum_version == Version("0.8")
 
 
+def test_auto_minimum_version_uses_strictest_floor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(
+        scikit_build_core.settings.skbuild_read_settings, "__version__", "0.10.0"
+    )
+    pyproject_toml = tmp_path / "pyproject.toml"
+    pyproject_toml.write_text(
+        textwrap.dedent(
+            """\
+            [build-system]
+            requires = [
+              "scikit-build-core>=0.9",
+              "scikit-build-core[pyproject]>=0.10",
+            ]
+
+            [tool.scikit-build]
+            minimum-version = "build-system.requires"
+            """
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.21)\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    reader = SettingsReader.from_file(pyproject_toml, {})
+    assert reader.settings.minimum_version == Version("0.10")
+    # 0.9 leaves the CMake floor at >=3.15. 0.10 reads CMakeLists.txt.
+    assert reader.settings.cmake.version == SpecifierSet(">=3.21")
+
+
+def test_auto_minimum_version_prefix_match(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(
+        scikit_build_core.settings.skbuild_read_settings, "__version__", "1.4.2"
+    )
+    pyproject_toml = tmp_path / "pyproject.toml"
+    pyproject_toml.write_text(
+        textwrap.dedent(
+            """\
+            [build-system]
+            requires = ["scikit-build-core==1.4.*"]
+
+            [tool.scikit-build]
+            minimum-version = "build-system.requires"
+            """
+        ),
+        encoding="utf-8",
+    )
+
+    reader = SettingsReader.from_file(pyproject_toml, {})
+    assert reader.settings.minimum_version == Version("1.4")
+
+
 def test_auto_cmake_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     pyproject_toml = tmp_path / "pyproject.toml"
     pyproject_toml.write_text(
