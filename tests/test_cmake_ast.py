@@ -158,11 +158,19 @@ def test_find_min_cmake_version_with_leading_inner_comment() -> None:
     assert find_min_cmake_version(txt) == "3.20"
 
 
-def test_unterminated_block_raises_parse_error() -> None:
-    # A file ending mid-block must raise a catchable ParseError, not a bare
-    # IndexError.
+@pytest.mark.parametrize(
+    "txt",
+    [
+        "if(x)\n",
+        "if(x)\n  message(STATUS hi)\n",
+        "foreach(i IN ITEMS a b)\n  message(${i})\n",
+    ],
+)
+def test_unterminated_block_raises_parse_error(txt: str) -> None:
+    # A file ending mid-block must raise a catchable ParseError, whether the
+    # block is empty or already contains statements.
     with pytest.raises(ParseError):
-        list(parse(tokenize("if(x)\n")))
+        list(parse(tokenize(txt)))
 
 
 def test_missing_open_paren_raises_parse_error() -> None:
