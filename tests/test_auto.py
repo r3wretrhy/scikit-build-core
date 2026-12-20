@@ -39,6 +39,37 @@ def test_auto_requires_with_marker():
     assert get_min_requires("scikit-build-core", reqlist) == Version("0.2")
 
 
+def test_auto_requires_strictest_floor():
+    # A base pin and an extra, or two floors in one requirement, both have to
+    # be satisfied. The compatibility version is the higher floor.
+    assert get_min_requires(
+        "scikit-build-core",
+        ["scikit-build-core>=0.10", "scikit-build-core[pyproject]>=1.5"],
+    ) == Version("1.5")
+    assert get_min_requires(
+        "scikit-build-core",
+        ["scikit-build-core>=1.0,>=1.5"],
+    ) == Version("1.5")
+    assert get_min_requires(
+        "scikit-build-core",
+        ["scikit-build-core>=1.0,==1.5.2"],
+    ) == Version("1.5.2")
+
+
+@pytest.mark.parametrize(
+    ("spec", "version"),
+    [
+        ("==1.4.*", Version("1.4")),
+        ("==1.*", Version("1")),
+        ("==1.4.2.*", Version("1.4.2")),
+        (">=1.0,==1.4.*", Version("1.4")),
+    ],
+)
+def test_auto_requires_prefix_match(spec: str, version: Version):
+    reqlist = [f"scikit-build-core{spec}"]
+    assert get_min_requires("scikit-build-core", reqlist) == version
+
+
 @pytest.mark.parametrize(
     ("expr", "answer"),
     [

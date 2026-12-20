@@ -23,6 +23,10 @@ def get_min_requires(package: str, reqlist: Iterable[str]) -> Version | None:
     """
     Read the build requirements from a pyproject.toml file
     and return the minimum version required for the given package.
+
+    A project can name the package more than once (a base pin and an extra)
+    or put several lower bounds in one requirement. Every bound has to be
+    met, so the compatibility version is the strictest floor, not the lowest.
     Returns None if no minimum version is discovered.
     """
 
@@ -37,7 +41,7 @@ def get_min_requires(package: str, reqlist: Iterable[str]) -> Version | None:
         and (req.marker is None or req.marker.evaluate())
         for v in req.specifier
     )
-    return min((v for v in versions if v is not None), default=None)
+    return max((v for v in versions if v is not None), default=None)
 
 
 def min_from_spec(spec: Specifier) -> Version | None:
@@ -47,9 +51,15 @@ def min_from_spec(spec: Specifier) -> Version | None:
     Returns None if no minimum version is discovered.
     ">" technically doesn't include the minimum, but any
     larger version is acceptable, so it is treated as the
-    minimum.
+    minimum. A prefix match such as ``==1.4.*`` starts at ``1.4``.
     """
 
-    if spec.operator in {">=", ">", "==", "~="}:
-        return Version(spec.version)
-    return None
+    version = spec.version
+    if spec.operator == "==" and version.endswith(".*"):
+        # packaging.version.Version rejects the trailing ".*".
+        version = version[:-2].rstrip(".")
+        if not version:
+            return None
+    elif spec.operator not in {">=", ">", "==", "~="}:
+        return None
+    return Version(version)
